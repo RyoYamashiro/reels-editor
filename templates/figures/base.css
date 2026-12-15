@@ -1,0 +1,11 @@
+@font-face { font-family: "Reels"; src: url("../../assets/fonts/NotoSansCJKjp-Black.otf"); }
+:root { --white:#FFFFFF; --yellow:#FFE600; --pink:#FF4FA3; --ink:#111111; }
+html,body { margin:0; background:transparent; }
+body { width:960px; height:760px; display:flex; align-items:center; justify-content:center;
+       font-family:"Reels",sans-serif; color:var(--ink); }
+.card { box-sizing:border-box; width:940px; max-height:740px; padding:40px 44px;
+        background:rgba(255,255,255,.96); border:6px solid var(--ink); border-radius:36px;
+        box-shadow:10px 10px 0 var(--ink); }
+.title { font-size:58px; line-height:1.2; margin:0 0 28px; text-align:center; }
+.title em, .hl { font-style:normal; background:linear-gradient(transparent 55%, var(--yellow) 55%); }
+.pink { color:var(--pink); }

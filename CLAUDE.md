@@ -14,6 +14,8 @@
 - `assets/` フォント・BGM・効果音・オーバーレイ
 - `config/reels.yaml` 書き出し仕様
 - `scripts/` 編集用スクリプト
+- `templates/figures/` 図解テンプレート（HTML）
+- `figures/` 動画ごとの図解データ（JSON）
 
 ## ルール
 - 書き出しは `config/reels.yaml` の仕様に従う
@@ -23,7 +25,9 @@
 ## 字幕スタイル（ポップ系・強調色あり）
 数値は `config/reels.yaml` の `subtitle` が正。変える時は両方そろえる。
 
-- フォント: Noto Sans JP Black（`assets/fonts/` に置く）
+- フォント: Noto Sans CJK JP Black（`assets/fonts/NotoSansCJKjp-Black.otf`、Noto Sans JP と同じデザイン、OFLライセンス）
+  - ASS の Fontname は `Noto Sans CJK JP Black`
+  - 焼き込みは `ass=字幕.ass:fontsdir=assets/fonts` でフォントを読ませる
 - サイズ: 80px 前後（1080px幅基準）。1行は最大14文字くらい、最大2行まで
 - 色:
   - 基本: 白 `#FFFFFF`
@@ -47,6 +51,21 @@
 - 「えー」「あのー」「えっと」などのフィラーは削る
 - 冒頭2〜3秒で一番おもしろい所か結論を見せる（前置きから始めない）
 - カットしたら必ず見返して、言葉が不自然に途切れていないか確認する
+
+## 図解（字幕と組み合わせる）
+- 字幕だけだと伝わりにくい所（手順・比較・数字）に図解を出す
+- 図解は字幕の上の「図解エリア」に置く: 960x760、中心 y=700（上端 y=320／下端 y=1080）。字幕（y≒1190）とは重ねない
+- テンプレートは3種類（`templates/figures/`）
+  - `steps` 手順（3ステップまで）: `{ "template":"steps", "title":"...", "items":["...","..."] }`
+  - `compare` 比較（右側をおすすめ側にする）: `{ "template":"compare", "title":"...", "left":{"label":"...","points":[]}, "right":{...} }`
+  - `number` 数字を強調: `{ "template":"number", "title":"...", "value":"6", "unit":"時間", "note":"..." }`
+- 図解の文字も字幕と同じフォント・色ルール。強調は `<em>`（黄マーカー）か `<span class='pink'>`
+- 1つの図解は2〜4秒表示。字幕で同じ内容を読み上げているタイミングに合わせる
+- 作り方:
+  1. `figures/xxx.json` を書く
+  2. `node scripts/render_figure.js figures/xxx.json` → `work/xxx.png`
+  3. `scripts/overlay_figure.sh 入力.mp4 work/xxx.png 開始秒 終了秒` で重ねる（ポップイン付き）
+- 図解は字幕より前に重ねる（重ね順: 映像 → 図解 → 字幕）
 
 ## 使用プラグイン
 - （未定：決まったら追記）

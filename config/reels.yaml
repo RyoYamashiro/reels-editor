@@ -22,7 +22,8 @@ safe_zone:
 # 字幕（テロップ）スタイル
 subtitle:
   format: ass
-  font: Noto Sans JP Black
+  font: Noto Sans CJK JP Black
+  font_file: assets/fonts/NotoSansCJKjp-Black.otf
   font_size: 80
   max_chars_per_line: 14
   max_lines: 2
@@ -43,3 +44,13 @@ cut:
   padding_sec: 0.1
   remove_fillers: ["えー", "あのー", "えっと"]
   hook_within_sec: 3
+# 図解エリア（字幕の上）
+figure:
+  width: 960
+  height: 760
+  center_y: 700
+  display_sec: [2, 4]
+  animation:
+    in: pop
+    in_scale: 120
+    in_duration_ms: 150

@@ -3,7 +3,8 @@
 撮った動画を Instagram リール用に編集するプロジェクト。
 
 ## 必要なもの
-- ffmpeg / ffprobe
+- ffmpeg / ffprobe（libass 入り）
+- Node.js ＋ Playwright（図解PNGの作成用）
 
 ## 使い方
 ```bash
@@ -12,6 +13,9 @@
 scripts/probe.sh input/clip.mp4
 # 3. リール仕様（1080x1920 / 30fps）に変換
 scripts/to_reels.sh input/clip.mp4
+# 4. 図解を作って重ねる
+node scripts/render_figure.js figures/example_steps.json
+scripts/overlay_figure.sh output/clip_reels.mp4 work/example_steps.png 1 3.5
 ```
 
 ## 構成
@@ -22,6 +26,11 @@ output/     完成品
 subtitles/  字幕 (.srt / .ass)
 assets/     fonts / bgm / sfx / overlays
 config/     reels.yaml（書き出し仕様）
+templates/  図解テンプレート (steps / compare / number)
+figures/    図解データ (JSON)
 scripts/    編集スクリプト
 .claude/    Claude Code のプラグイン・設定（今後追加）
 ```
+
+## フォント
+`assets/fonts/NotoSansCJKjp-Black.otf` は SIL Open Font License 1.1（`assets/fonts/OFL.txt`）。

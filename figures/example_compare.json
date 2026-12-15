@@ -1,0 +1,3 @@
+{ "template": "compare", "title": "どっちがラク？",
+  "left": { "label": "いつもの", "points": ["15分かかる", "洗い物多い"] },
+  "right": { "label": "時短ver", "points": ["3分で完成", "洗い物1つ"] } }
