@@ -54,3 +54,9 @@ figure:
     in: pop
     in_scale: 120
     in_duration_ms: 150
+# 文字起こし（faster-whisper / CPU）
+transcribe:
+  model: large-v3-turbo   # 精度と速さのバランス。軽くしたい時は small
+  language: ja
+  lead_sec: 0.05          # 字幕を少し早めに出す
+  initial_prompt: null    # 固有名詞が多い時はここに書くと精度UP

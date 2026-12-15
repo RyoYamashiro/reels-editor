@@ -67,8 +67,17 @@
   3. `scripts/overlay_figure.sh 入力.mp4 work/xxx.png 開始秒 終了秒` で重ねる（ポップイン付き）
 - 図解は字幕より前に重ねる（重ね順: 映像 → 図解 → 字幕）
 
+## 文字起こし（faster-whisper）
+- `python3 scripts/transcribe.py 動画` で、単語タイミング・.srt・.ass を自動で作る
+  - `work/<名前>.words.json`: 単語ごとの開始/終了秒（無音・フィラーカットに使う）
+  - `subtitles/<名前>.ass`: このファイルのスタイル＋ポップイン入りの字幕
+- モデルは `large-v3-turbo`（CPU・int8）。設定は `config/reels.yaml` の `transcribe`
+- 固有名詞が多い時は `transcribe.initial_prompt` に書く
+- 自動の字幕は必ず見直す。誤字を直して、強調色（`{\c&H00E6FF&}語{\c}`）は手で入れる
+- このクラウド環境は「reels-editor」環境（Hugging Face への通信を許可済み）。Default 環境だとモデルを落とせない
+
 ## 使用プラグイン
-- （未定：決まったら追記）
+- Local Whisper：アカウントに入れたけど、クラウドのセッションからは未確認。文字起こしは上の faster-whisper を使う
 
 ## Claude の返し方
 - 作業中は約1分ごとに進捗を「進捗: XX%」で出す
