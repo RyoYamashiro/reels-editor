@@ -1,0 +1,21 @@
+# 動画・音声などの重いファイルはGitに入れない
+input/*
+work/*
+output/*
+!input/.gitkeep
+!work/.gitkeep
+!output/.gitkeep
+*.mp4
+*.mov
+*.m4a
+*.wav
+
+# Python
+__pycache__/
+.venv/
+
+# OS
+.DS_Store
+
+# Claude Code ローカル設定
+.claude/settings.local.json

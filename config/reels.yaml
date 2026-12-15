@@ -1,0 +1,21 @@
+# Instagram リール書き出し設定
+video:
+  width: 1080          # 9:16 縦型
+  height: 1920
+  fps: 30
+  codec: libx264
+  crf: 18              # 小さいほど高画質（18〜23が目安）
+  preset: medium
+  pix_fmt: yuv420p     # 互換性のため必須
+audio:
+  codec: aac
+  bitrate: 192k
+  sample_rate: 48000
+limits:
+  max_duration_sec: 180   # リール上限（2025年以降 最大3分）
+# UIに隠れやすい領域（目安px）。字幕・テロップはこの内側に置く
+safe_zone:
+  top: 250
+  bottom: 420
+  left: 60
+  right: 140
