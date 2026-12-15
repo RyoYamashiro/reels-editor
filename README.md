@@ -5,7 +5,7 @@
 ## 必要なもの
 - ffmpeg / ffprobe（libass 入り）
 - Node.js ＋ Playwright（図解PNGの作成用）
-- Python ＋ faster-whisper（文字起こし用、`pip install faster-whisper`）
+- Python ＋ faster-whisper・BudouX（文字起こし・テロップ区切り用、`pip install faster-whisper budoux`）
 
 ## 使い方
 ```bash
@@ -14,10 +14,9 @@
 scripts/probe.sh input/clip.mp4
 # 3. リール仕様（1080x1920 / 30fps）に変換
 scripts/to_reels.sh input/clip.mp4
-# 4. 無音カット → work/clip_reels_cut.mp4
+# 4. 無音カット → work/clip_reels_cut.mp4 ＋ 字幕 subtitles/clip_reels_cut.ass
 python3 scripts/cut_silence.py output/clip_reels.mp4
-# 5. カット後の動画で文字起こし → subtitles/clip_reels_cut.ass
-python3 scripts/transcribe.py work/clip_reels_cut.mp4
+# 5. 字幕を見直す（subtitles/clip_reels_cut.ass を直接直す）
 # 6. 図解を作って重ねる
 node scripts/render_figure.js figures/example_steps.json
 scripts/overlay_figure.sh work/clip_reels_cut.mp4 work/example_steps.png 1 3.5

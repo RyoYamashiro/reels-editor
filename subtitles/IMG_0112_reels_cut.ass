@@ -1,0 +1,32 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Pop,Noto Sans CJK JP Black,80,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,0,0,1,8,2,5,60,140,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:01.16,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}はい テースト
+Dialogue: 0,0:00:01.55,0:00:02.59,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}はい OKですね
+Dialogue: 0,0:00:02.59,0:00:04.08,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}よろしくお願いします
+Dialogue: 0,0:00:04.39,0:00:05.84,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}これから本番です
+Dialogue: 0,0:00:05.85,0:00:06.20,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}はい
+Dialogue: 0,0:00:06.31,0:00:08.09,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}私はリョウと申します
+Dialogue: 0,0:00:08.09,0:00:11.35,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}年齢が29歳でして
+Dialogue: 0,0:00:11.35,0:00:12.53,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}出身は沖縄
+Dialogue: 0,0:00:12.53,0:00:17.17,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}今 神奈川の\N藤沢市江ノ島の近くに住んで
+Dialogue: 0,0:00:17.17,0:00:18.86,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}ゆっくり過ごしてます
+Dialogue: 0,0:00:19.15,0:00:21.74,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}趣味は散歩と旅行です
+Dialogue: 0,0:00:21.93,0:00:24.88,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}旅行はですね すごい好きな
+Dialogue: 0,0:00:25.03,0:00:28.39,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}ごめんなさいね
+Dialogue: 0,0:00:28.39,0:00:30.18,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}好きなところといえば
+Dialogue: 0,0:00:30.23,0:00:34.75,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}広島でしたり\N海外ですと台湾が好きです
+Dialogue: 0,0:00:34.75,0:00:36.32,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}あと 甘いものが好きで
+Dialogue: 0,0:00:36.35,0:00:40.71,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}決まってこれ食べながら\N勉強とか作業してます
+Dialogue: 0,0:00:40.71,0:00:41.93,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}しっとりチョコですね
+Dialogue: 0,0:00:41.93,0:00:45.45,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}クロードコードとか\Nコーデックスに最近は
+Dialogue: 0,0:00:45.45,0:00:49.00,Pop,,0,0,0,,{\pos(540,1190)\fscx120\fscy120\t(0,150,\fscx100\fscy100)}まっているので それを\Nいろいろ触りながら遊んでます

@@ -23,6 +23,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,13 +61,33 @@ def keep_ranges(words, fillers, silence_min, pad, duration):
     return [(round(s, 3), round(e, 3)) for s, e in out]
 
 
-def silences(path: str, db: float, min_sec: float):
-    """ffmpeg silencedetect で無音区間を取る"""
-    log = subprocess.run(["ffmpeg", "-v", "info", "-i", path, "-af", f"silencedetect=n={db}dB:d={min_sec}",
-                          "-f", "null", "-"], capture_output=True, text=True).stderr
-    starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", log)]
-    ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", log)]
-    return list(zip(starts, ends + [float("inf")] * (len(starts) - len(ends))))
+FRAME = 0.02  # 音量を測る単位（20ms）
+
+
+def silences(path: str, db, min_sec: float):
+    """無音区間を取る。db が "auto" なら、その動画の雑音レベルから基準を自動で決める
+    基準 = 雑音レベル（静かな方から10%の音量）+ 8dB。ただし声の大きさ（上位10%）-12dB を超えない"""
+    sr = 16000
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"],
+                         check=True, capture_output=True).stdout
+    x = np.frombuffer(raw, np.float32)
+    n = int(sr * FRAME)
+    frames = x[: len(x) // n * n].reshape(-1, n)
+    level = 20 * np.log10(np.sqrt((frames ** 2).mean(axis=1)) + 1e-9)
+    if db == "auto":
+        noise, voice = np.percentile(level, 10), np.percentile(level, 90)
+        db = min(noise + 8, voice - 12)
+        print(f"   無音の基準: {db:.1f}dB（雑音 {noise:.1f}dB / 声 {voice:.1f}dB）")
+    quiet = level < float(db)
+    out, start = [], None
+    for i, q in enumerate(np.append(quiet, False)):
+        if q and start is None:
+            start = i
+        elif not q and start is not None:
+            if (i - start) * FRAME >= min_sec:
+                out.append((round(start * FRAME, 3), round(i * FRAME, 3)))
+            start = None
+    return out
 
 
 MAX_EXTEND = 1.0  # 端を伸ばすのは最大1秒まで（雑音を拾いすぎないため）
@@ -77,13 +98,16 @@ def in_silence(t, sil):
 
 
 def snap(s, e, sil, pad):
-    """区間の端が音のある所で終わっていたら、音が途切れる所まで伸ばす（語尾・語頭の切れ防止）"""
+    """区間の端が音のある所で終わっていたら、音が途切れる所まで伸ばす（語尾・語頭の切れ防止）
+    1秒以内に無音が見つからない時は伸ばさない"""
     if not in_silence(e, sil):
         nxt = [ss for ss, _ in sil if ss > e]
-        e = min(nxt[0] + pad if nxt else e + MAX_EXTEND, e + MAX_EXTEND)
+        if nxt and nxt[0] - e <= MAX_EXTEND:
+            e = nxt[0] + pad
     if not in_silence(s, sil):
         prv = [se for _, se in sil if se < s]
-        s = max(prv[-1] - pad if prv else s - MAX_EXTEND, s - MAX_EXTEND)
+        if prv and s - prv[-1] <= MAX_EXTEND:
+            s = prv[-1] - pad
     return s, e
 
 
@@ -119,6 +143,24 @@ def refine(ranges, sil, pad, duration):
     return [(round(a, 3), round(b, 3)) for a, b in merged]
 
 
+def remap_words(words, ranges):
+    """元の単語タイミングを、カット後の動画の時間に合わせてずらす（カットされた単語は消える）"""
+    out, offset = [], 0.0
+    bounds = []
+    for s, e in ranges:
+        bounds.append((s, e, offset))
+        offset += e - s
+    for w in words:
+        # 一番長く重なっている区間に入れる（タイミングのズレで単語が落ちないように）
+        best = max(bounds, key=lambda b: min(w["end"], b[1]) - max(w["start"], b[0]))
+        s, e, off = best
+        if min(w["end"], e) - max(w["start"], s) <= 0:
+            continue  # 完全にカットされた単語（フィラーなど）
+        out.append({**w, "start": round(off + max(w["start"], s) - s, 3),
+                    "end": round(off + min(w["end"], e) - s, 3)})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("input")
@@ -139,7 +181,7 @@ def main():
     duration = probe_duration(str(src))
     fillers = {norm(f) for f in cut["remove_fillers"]}
     ranges = keep_ranges(words, fillers, cut["silence_min_sec"], cut["padding_sec"], duration)
-    sil = silences(str(src), cut.get("silence_db", -35), cut["silence_min_sec"])
+    sil = silences(str(src), cut.get("silence_db", "auto"), cut["silence_min_sec"])
     ranges = refine(ranges, sil, cut["padding_sec"], duration)
     if not ranges:
         raise SystemExit("⚠️ 残す区間がなかったよ")
@@ -178,7 +220,15 @@ def main():
         "-movflags", "+faststart", str(out)], check=True)
     script.unlink()
     print(f"✅ 書き出し完了: work/{out.name}（{probe_duration(str(out)):.1f}秒）")
-    print("   字幕はカット後の動画で作り直してね: python3 scripts/transcribe.py work/" + out.name)
+
+    # 字幕：元の文字起こし（句読点あり）をカット後の時間にずらして作る。文字起こしし直すより正確
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from transcribe import write_subtitles
+    cut_words = remap_words(words, ranges)
+    cut_words_path = ROOT / "work" / f"{out.stem}.words.json"
+    cut_words_path.write_text(json.dumps(cut_words, ensure_ascii=False, indent=1))
+    n = write_subtitles(cut_words, out.stem, cfg)
+    print(f"📝 字幕も作ったよ: subtitles/{out.stem}.ass（テロップ{n}個）")
 
 
 if __name__ == "__main__":

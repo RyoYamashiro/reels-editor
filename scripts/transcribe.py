@@ -15,14 +15,13 @@ import re
 import subprocess
 from pathlib import Path
 
+import budoux
 import numpy as np
 
 import yaml
 from faster_whisper import WhisperModel
 
 ROOT = Path(__file__).resolve().parent.parent
-BREAK_CHARS = "。、！？!?,."
-STRIP_CHARS = "。、,."  # テロップでは句読点を消す
 
 
 def load_audio(path: str, sr: int = 16000) -> np.ndarray:
@@ -49,86 +48,120 @@ def fmt_ass(t: float) -> str:
     return f"{cs // 360000}:{cs // 6000 % 60:02}:{cs // 100 % 60:02}.{cs % 100:02}"
 
 
+SENT_END = "。！？!?"
+CLAUSE_END = "、,"
+
+
+def to_phrases(words):
+    """Whisper の細かいトークンを、BudouX で日本語の文節にまとめる（単語の途中で切らないため）
+    各文節の時間は、最初の文字のトークンの開始〜最後の文字のトークンの終了"""
+    toks = [w for w in words if w["word"].strip()]
+    text, owner = "", []
+    for i, w in enumerate(toks):
+        t = w["word"].strip()
+        text += t
+        owner += [i] * len(t)
+    phrases, pos = [], 0
+    for sent in re.findall(r"[^。！？!?]+[。！？!?]*", text):
+        for ph in _parser().parse(sent):
+            i0, i1 = owner[pos], owner[pos + len(ph) - 1]
+            phrases.append({"word": ph, "start": toks[i0]["start"], "end": toks[i1]["end"]})
+            pos += len(ph)
+    return phrases
+
+
+_BUDOUX = None
+
+
+def _parser():
+    global _BUDOUX
+    if _BUDOUX is None:
+        _BUDOUX = budoux.load_default_japanese_parser()
+    return _BUDOUX
+
+
+def disp(t: str) -> str:
+    """表示用：。は消す、、は空白に"""
+    return t.replace("。", "").replace("、", " ").replace(",", " ")
+
+
 def build_captions(words, max_chars, max_lines, gap_sec):
-    """単語を「1テロップ = 最大 max_lines 行 × max_chars 文字」にまとめる"""
+    """テロップに分ける。文の終わりで必ず区切り、読点では短くなりすぎない所で区切る"""
     limit = max_chars * max_lines
     caps, cur = [], []
 
-    def flush():
-        if cur:
-            caps.append(list(cur))
-            cur.clear()
+    def length(ws):
+        return len(disp("".join(x["word"] for x in ws)).strip())
 
-    for i, w in enumerate(words):
-        text_len = sum(len(x["word"]) for x in cur)
-        if cur and (text_len + len(w["word"]) > limit or w["start"] - cur[-1]["end"] > gap_sec):
-            flush()
+    def fits(ws):  # 文節の切れ目で max_lines 行以内に収まるか
+        return length(ws) <= limit and phrase_wrap([x["word"] for x in ws], max_chars) is not None
+
+    for w in to_phrases(words):
+        if cur and (not fits(cur + [w]) or w["start"] - cur[-1]["end"] > gap_sec):
+            caps.append(cur); cur = []
         cur.append(w)
-        if w["word"].strip()[-1:] in "。！？!?":
-            flush()
-    flush()
+        tail = w["word"][-1:]
+        if tail in SENT_END or (tail in CLAUSE_END and length(cur) >= max_chars * 0.6):
+            caps.append(cur); cur = []
+    if cur:
+        caps.append(cur)
     return caps
 
 
-def wrap(text: str, max_chars: int) -> list[str]:
-    """max_chars を超えたら、なるべく句読点や真ん中あたりで2行に割る"""
+def phrase_wrap(tokens: list[str], max_chars: int):
+    """文節の切れ目で2行に割る。両方の行が max_chars 以内で、長さが一番そろう所を選ぶ（読点の後を優先）
+    割れない時は None"""
+    text = disp("".join(tokens)).strip()
     if len(text) <= max_chars:
         return [text]
-    mid = len(text) // 2
     best = None
-    for m in re.finditer(f"[{re.escape(BREAK_CHARS)}]", text):
-        pos = m.end()
-        if pos < len(text) and (best is None or abs(pos - mid) < abs(best - mid)):
-            best = pos
-    cut = best if best and len(text) - best <= max_chars and best <= max_chars else min(max_chars, mid)
-    return [text[:cut], text[cut:]]
+    for i in range(1, len(tokens)):
+        a, b = disp("".join(tokens[:i])).strip(), disp("".join(tokens[i:])).strip()
+        if not a or not b or len(a) > max_chars or len(b) > max_chars:
+            continue
+        score = abs(len(a) - len(b)) - (3 if tokens[i - 1][-1:] in CLAUSE_END else 0)
+        if best is None or score < best[0]:
+            best = (score, a, b)
+    return [best[1], best[2]] if best else None
 
 
-def clean(text: str) -> str:
-    return text.strip().strip(STRIP_CHARS).replace("。", " ").replace("、", " ").strip()
+def wrap_tokens(tokens: list[str], max_chars: int) -> list[str]:
+    lines = phrase_wrap(tokens, max_chars)
+    if lines:
+        return lines
+    text = disp("".join(tokens)).strip()
+    # 文節で割れない時（1つの文節が長すぎる等）は、文字の種類（ひらがな／カタカナ／漢字など）が変わる所で割る
+    cuts = [i for i in range(1, len(text)) if _kind(text[i - 1]) != _kind(text[i])
+            and len(text[:i].strip()) <= max_chars and len(text[i:].strip()) <= max_chars]
+    i = min(cuts, key=lambda i: abs(len(text) / 2 - i)) if cuts else max_chars
+    return [text[:i].strip(), text[i:].strip()]
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("input")
-    ap.add_argument("--model", default=None, help="Whisper モデル（既定は config の transcribe.model）")
-    args = ap.parse_args()
+def _kind(ch: str) -> str:
+    if "\u3040" <= ch <= "\u309f":
+        return "hira"
+    if "\u30a0" <= ch <= "\u30ff":
+        return "kata"
+    if "\u4e00" <= ch <= "\u9fff":
+        return "kanji"
+    return "other"
 
-    cfg = yaml.safe_load((ROOT / "config/reels.yaml").read_text())
+
+def write_subtitles(words, name: str, cfg: dict) -> int:
+    """単語タイミングから .srt と .ass を書く。テロップの数を返す"""
     sub, tr = cfg["subtitle"], cfg.get("transcribe", {})
-    model_name = args.model or tr.get("model", "large-v3-turbo")
-    src = Path(args.input)
-    name = src.stem
-
-    print(f"🎧 文字起こし中…（モデル: {model_name}）")
-    model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    segments, info = model.transcribe(
-        load_audio(str(src)), language=tr.get("language", "ja"), word_timestamps=True,
-        vad_filter=True, initial_prompt=tr.get("initial_prompt"),
-    )
-    words = []
-    for seg in segments:
-        for w in seg.words or []:
-            words.append({"word": w.word, "start": round(w.start, 3), "end": round(w.end, 3),
-                          "prob": round(w.probability, 3)})
-    if not words:
-        raise SystemExit("⚠️ 音声が見つからなかったよ")
-
-    work = ROOT / "work"; work.mkdir(exist_ok=True)
-    (work / f"{name}.words.json").write_text(json.dumps(words, ensure_ascii=False, indent=1))
-
     caps = build_captions(words, sub["max_chars_per_line"], sub["max_lines"], cfg["cut"]["silence_min_sec"])
     lead = tr.get("lead_sec", 0.05)  # 少し早めに出す（遅れはNG）
     rows = []
     for i, c in enumerate(caps):
-        text = clean("".join(w["word"] for w in c))
-        if not text:
+        lines = wrap_tokens([w["word"] for w in c], sub["max_chars_per_line"])
+        if not "".join(lines).strip():
             continue
         start = max(0.0, c[0]["start"] - lead)
         end = c[-1]["end"] + 0.2
         if i + 1 < len(caps):
             end = min(end, caps[i + 1][0]["start"] - lead)
-        rows.append((start, max(end, start + 0.3), wrap(text, sub["max_chars_per_line"])))
+        rows.append((start, max(end, start + 0.3), lines))
 
     subs = ROOT / "subtitles"; subs.mkdir(exist_ok=True)
     srt = "\n".join(f"{i}\n{fmt_srt(s)} --> {fmt_srt(e)}\n" + "\n".join(lines) + "\n"
@@ -156,9 +189,45 @@ def main():
     for s, e, lines in rows:
         ass.append(f"Dialogue: 0,{fmt_ass(s)},{fmt_ass(e)},Pop,,0,0,0,,{{{pos}{pop}}}" + "\\N".join(lines))
     (subs / f"{name}.ass").write_text("\n".join(ass) + "\n")
+    return len(rows)
 
-    print(f"✅ {len(words)}語 / テロップ{len(rows)}個")
-    print(f"   work/{name}.words.json")
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("input", help="動画/音声。--words の時は字幕の名前に使うだけ")
+    ap.add_argument("--model", default=None, help="Whisper モデル（既定は config の transcribe.model）")
+    ap.add_argument("--words", default=None, help="既存の words.json から字幕だけ作り直す（手で直した後など）")
+    args = ap.parse_args()
+
+    cfg = yaml.safe_load((ROOT / "config/reels.yaml").read_text())
+    tr = cfg.get("transcribe", {})
+    src = Path(args.input)
+    name = src.stem
+
+    if args.words:
+        words = json.loads(Path(args.words).read_text())
+    else:
+        model_name = args.model or tr.get("model", "large-v3-turbo")
+        print(f"🎧 文字起こし中…（モデル: {model_name}）")
+        model = WhisperModel(model_name, device="cpu", compute_type="int8")
+        segments, info = model.transcribe(
+            load_audio(str(src)), language=tr.get("language", "ja"), word_timestamps=True,
+            vad_filter=True, initial_prompt=tr.get("initial_prompt"),
+        )
+        words = []
+        for seg in segments:
+            for w in seg.words or []:
+                words.append({"word": w.word, "start": round(w.start, 3), "end": round(w.end, 3),
+                              "prob": round(w.probability, 3)})
+        if not words:
+            raise SystemExit("⚠️ 音声が見つからなかったよ")
+        work = ROOT / "work"; work.mkdir(exist_ok=True)
+        (work / f"{name}.words.json").write_text(json.dumps(words, ensure_ascii=False, indent=1))
+
+    n = write_subtitles(words, name, cfg)
+    print(f"✅ {len(words)}語 / テロップ{n}個")
+    if not args.words:
+        print(f"   work/{name}.words.json")
     print(f"   subtitles/{name}.srt")
     print(f"   subtitles/{name}.ass")
 

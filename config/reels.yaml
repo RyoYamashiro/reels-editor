@@ -42,7 +42,7 @@ subtitle:
 cut:
   silence_min_sec: 0.3
   padding_sec: 0.1
-  silence_db: -35         # これより小さい音を無音とみなす（雑音が多い時は -30 くらいに上げる）
+  silence_db: auto        # auto = 動画ごとに雑音レベルから自動で決める。数字(例 -30)で固定もできる
   remove_fillers: ["えー", "えーと", "えっと", "あのー", "うーん"]
   hook_within_sec: 3
 # 図解エリア（字幕の上）
