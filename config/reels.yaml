@@ -19,3 +19,27 @@ safe_zone:
   bottom: 420
   left: 60
   right: 140
+# 字幕（テロップ）スタイル
+subtitle:
+  format: ass
+  font: Noto Sans JP Black
+  font_size: 80
+  max_chars_per_line: 14
+  max_lines: 2
+  color: "#FFFFFF"
+  emphasis_colors: ["#FFE600", "#FF4FA3"]
+  outline_color: "#000000"
+  outline: 8
+  shadow: 2
+  position_y: 1190        # 上から約62%
+  animation:
+    in: pop               # 120% → 100%
+    in_scale: 120
+    in_duration_ms: 150
+    out: none
+# カット方針
+cut:
+  silence_min_sec: 0.3
+  padding_sec: 0.1
+  remove_fillers: ["えー", "あのー", "えっと"]
+  hook_within_sec: 3
